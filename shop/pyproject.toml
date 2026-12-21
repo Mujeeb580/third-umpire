@@ -8,5 +8,15 @@ dependencies = [
 
 [dependency-groups]
 dev = [
+    "mypy>=2.5.0",
     "pytest>=9.2.0",
+    "ruff>=0.17.8",
 ]
+
+[tool.ruff.lint]
+# E, F: common mistakes. I: import order. UP: outdated syntax. B: likely bugs.
+select = ["E", "F", "I", "UP", "B"]
+
+[tool.mypy]
+strict = true
+files = ["app", "tests"]

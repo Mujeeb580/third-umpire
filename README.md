@@ -28,6 +28,18 @@ From the `shop` folder:
 uv run python -m pytest
 ```
 
+## Automatic checks
+
+GitHub runs these on every pull request. To run them yourself, from the `shop` folder:
+
+```
+uv run ruff check .
+uv run ruff format --check .
+uv run mypy
+uv run python -m pytest
+uv audit
+```
+
 ## Design
 
 The plan and design decisions are in [Documentation](Documentation/).

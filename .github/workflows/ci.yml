@@ -1,0 +1,54 @@
+name: CI
+
+# Run on every pull request, and again after a merge to main.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# The job can read the code but cannot change anything on GitHub.
+permissions:
+  contents: read
+
+# A new push cancels the older run on the same branch.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  shop:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: shop
+    steps:
+      # Actions are pinned to an exact commit, so nobody can swap the code behind a tag.
+      - name: Get the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.12.19"
+          enable-cache: true
+
+      - name: Install dependencies
+        run: uv sync --locked
+
+      - name: Check for common mistakes
+        run: uv run ruff check .
+
+      - name: Check formatting
+        run: uv run ruff format --check .
+
+      - name: Check types
+        run: uv run mypy
+
+      - name: Run tests
+        run: uv run python -m pytest -v
+
+      - name: Check dependencies for known vulnerabilities
+        run: uv audit --locked
