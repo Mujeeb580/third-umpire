@@ -52,3 +52,36 @@ jobs:
 
       - name: Check dependencies for known vulnerabilities
         run: uv audit --locked
+
+  image:
+    needs: shop
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE: ghcr.io/mujeeb580/third-umpire-shop:${{ github.sha }}
+    steps:
+      - name: Get the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build the image
+        run: docker build --platform linux/amd64 --build-arg COMMIT_SHA="$GITHUB_SHA" -t "$IMAGE" shop
+
+      - name: Check that the image starts and reports its commit
+        run: |
+          docker run -d --name shop -p 8000:8000 "$IMAGE"
+          curl --fail --silent --show-error --retry 10 --retry-delay 1 --retry-all-errors http://localhost:8000/health/live
+          curl --fail --silent --show-error http://localhost:8000/version | grep "$GITHUB_SHA"
+
+      # Pull requests only build. The image is published after a merge to main.
+      - name: Publish the image
+        if: github.event_name == 'push'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$GITHUB_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push "$IMAGE"
