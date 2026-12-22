@@ -60,7 +60,7 @@ Money is stored as whole paisa, never as floating point. Stock is reduced in the
 
 Order and payment have separate statuses because "cancelled, but we don't yet know if they paid" is a real state that one field can't express.
 
-**How the job runs:** Render's free tier covers only web services and Postgres, so there is no free background worker. Proposal: a protected endpoint called by a scheduled GitHub Actions workflow. Scheduled runs can be late, so 15 minutes is a minimum, not an exact time.
+**How the job runs:** Railway's free plan has a small monthly allowance and at most three services, so we avoid running a separate worker all day. Proposal: a protected endpoint called by a scheduled GitHub Actions workflow. Scheduled runs can be late, so 15 minutes is a minimum, not an exact time.
 
 ## Path to production
 
@@ -104,11 +104,15 @@ flowchart LR
 |---|---|---|---|
 | API | FastAPI | Django | Small API; same language as the agent |
 | Database | Neon Postgres | Render Postgres | Render's free database expires after 30 days |
-| Hosting | Render, from a Docker image | Own server | Fast start; Docker keeps the later move easy |
+| Hosting | Railway, from a Docker image | Render, own server | Free plan needs no payment card; Docker keeps a later move easy |
 | CI/CD | GitHub Actions | GitLab CI | Free standard runners for public repositories |
 | Structure | One app, clear modules | Microservices | One developer; nothing here needs independent scaling |
 
-**Check before relying on it:** that Render's free tier can deploy a specific prebuilt image from the pipeline. Ticket 3 proves this early. If it can't, we revisit hosting.
+**Hosting changed during ticket 3 (2026-12-22).** The first plan was Render, but it asked for a payment card even with the free plan selected. Railway's free plan needs no card and runs our public image. The first deployment, set up by hand, reported the right commit at `/version`.
+
+**Railway limits to plan around:** $5 of usage a month, after which services stop until the next month; one project with up to three services; idle services sleep. New accounts start on a trial of up to 30 days and must then switch to the free plan and redeploy.
+
+**Check before relying on it:** that the pipeline can deploy a specific image tag to Railway. Ticket 4 needs this.
 
 ## Decisions for you
 

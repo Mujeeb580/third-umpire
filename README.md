@@ -10,6 +10,8 @@ Crease is a small online shop API for cricket gear. It is the app that Third Ump
 
 Stage 1: building the Crease API. The Third Umpire agent has not been built yet.
 
+**Live app:** https://third-umpire-shop-production.up.railway.app/docs. It may take a moment to wake up. [`/version`](https://third-umpire-shop-production.up.railway.app/version) shows which commit is running.
+
 ## Run it
 
 You need [uv](https://docs.astral.sh/uv/). From the `shop` folder:
@@ -19,6 +21,13 @@ uv run fastapi dev app/main.py
 ```
 
 Then open http://127.0.0.1:8000/health/live
+
+Or run it in Docker, from the `shop` folder:
+
+```
+docker build -t crease:local .
+docker run --rm -p 8000:8000 crease:local
+```
 
 ## Test it
 
