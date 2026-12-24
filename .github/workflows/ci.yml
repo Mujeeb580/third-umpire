@@ -10,9 +10,10 @@ on:
 permissions:
   contents: read
 
-# A new push cancels the older run on the same branch.
+# A new push to a pull request cancels its older run. Runs on main are never
+# cancelled, because they may be in the middle of a deployment.
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: true
 
 jobs:
@@ -85,3 +86,58 @@ jobs:
         run: |
           echo "$GITHUB_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           docker push "$IMAGE"
+
+  deploy-staging:
+    needs: image
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: staging
+      url: https://third-umpire-shop-staging.up.railway.app
+    # Two deployments to the same place must not overlap.
+    concurrency:
+      group: deploy-staging
+      cancel-in-progress: false
+    steps:
+      - name: Get the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Deploy to staging and run smoke tests
+        run: python3 shop/scripts/deploy.py
+        env:
+          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+          SERVICE_NAME: third-umpire-shop
+          IMAGE: ghcr.io/mujeeb580/third-umpire-shop:${{ github.sha }}
+          COMMIT_SHA: ${{ github.sha }}
+          APP_URL: https://third-umpire-shop-staging.up.railway.app
+
+  # Waits for your approval, then deploys the same image that passed in staging.
+  deploy-production:
+    needs: deploy-staging
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: production
+      url: https://third-umpire-shop-production.up.railway.app
+    # Two deployments to the same place must not overlap.
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+    steps:
+      - name: Get the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Deploy to production and run smoke tests
+        run: python3 shop/scripts/deploy.py
+        env:
+          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+          SERVICE_NAME: third-umpire-shop
+          IMAGE: ghcr.io/mujeeb580/third-umpire-shop:${{ github.sha }}
+          COMMIT_SHA: ${{ github.sha }}
+          APP_URL: https://third-umpire-shop-production.up.railway.app
