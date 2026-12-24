@@ -1,15 +1,12 @@
 import os
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI
 
 app = FastAPI()
 
 
 @app.get("/health/live")
 def check_live() -> dict[str, str]:
-    # RELEASE DRILL: this bug is on purpose and only appears on Railway.
-    if "RAILWAY_ENVIRONMENT_NAME" in os.environ:
-        raise HTTPException(status_code=503, detail="Release drill")
     return {"status": "ok"}
 
 
