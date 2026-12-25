@@ -37,6 +37,14 @@ From the `shop` folder:
 uv run python -m pytest
 ```
 
+The database tests are skipped unless a test database is running. To include them, start one with Docker, then run the tests again (PowerShell):
+
+```
+docker compose up -d --wait
+$env:TEST_DATABASE_URL = "postgresql://crease:crease@127.0.0.1:5433/crease_test"
+uv run python -m pytest
+```
+
 ## Automatic checks
 
 GitHub runs these on every pull request. To run them yourself, from the `shop` folder:
