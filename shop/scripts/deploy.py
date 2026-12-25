@@ -78,7 +78,12 @@ def start_deployment(environment_id: str, service_id: str, image: str) -> str:
         # With a health check, Railway keeps the old version if the new one won't start.
         {
             **target,
-            "input": {"source": {"image": image}, "healthcheckPath": "/health/live"},
+            "input": {
+                "source": {"image": image},
+                "healthcheckPath": "/health/live",
+                # Update the database first. If this fails, the release stops.
+                "preDeployCommand": ["alembic upgrade head"],
+            },
         },
     )
     data = call_railway(
@@ -121,12 +126,14 @@ def smoke_test(app_url: str, commit: str, attempts: int = 12, delay: float = 5) 
     problem = "not checked"
     for _ in range(attempts):
         try:
-            health = get_json(f"{app_url}/health/live")
+            live = get_json(f"{app_url}/health/live")
+            ready = get_json(f"{app_url}/health/ready")
             version = get_json(f"{app_url}/version")
-            if health == {"status": "ok"} and version == {"commit": commit}:
+            healthy = live == ready == {"status": "ok"}
+            if healthy and version == {"commit": commit}:
                 print(f"Smoke test passed: {app_url} runs {commit}")
                 return
-            problem = f"health={health}, version={version}"
+            problem = f"live={live}, ready={ready}, version={version}"
         except (OSError, ValueError) as error:
             problem = str(error)
         time.sleep(delay)

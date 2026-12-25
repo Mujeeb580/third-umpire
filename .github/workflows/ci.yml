@@ -23,6 +23,20 @@ jobs:
     defaults:
       run:
         working-directory: shop
+    # A throwaway database that exists only while this job runs.
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: crease
+          POSTGRES_PASSWORD: crease
+          POSTGRES_DB: crease_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U crease -d crease_test"
+          --health-interval 2s
+          --health-retries 15
     steps:
       # Actions are pinned to an exact commit, so nobody can swap the code behind a tag.
       - name: Get the code
@@ -50,6 +64,8 @@ jobs:
 
       - name: Run tests
         run: uv run python -m pytest -v
+        env:
+          TEST_DATABASE_URL: postgresql://crease:crease@localhost:5432/crease_test
 
       - name: Check dependencies for known vulnerabilities
         run: uv audit --locked
@@ -72,10 +88,17 @@ jobs:
       - name: Build the image
         run: docker build --platform linux/amd64 --build-arg COMMIT_SHA="$GITHUB_SHA" -t "$IMAGE" shop
 
-      - name: Check that the image starts and reports its commit
+      - name: Check that the image migrates a database, starts, and reports its commit
+        env:
+          DATABASE_URL: postgresql://crease:crease@database/crease_test
         run: |
-          docker run -d --name shop -p 8000:8000 "$IMAGE"
+          docker network create crease
+          docker run -d --name database --network crease -e POSTGRES_USER=crease -e POSTGRES_PASSWORD=crease -e POSTGRES_DB=crease_test postgres:18-alpine
+          timeout 60 sh -c 'until docker exec database pg_isready -h 127.0.0.1 -U crease -d crease_test; do sleep 1; done'
+          docker run --rm --network crease -e DATABASE_URL "$IMAGE" alembic upgrade head
+          docker run -d --name shop --network crease -e DATABASE_URL -p 8000:8000 "$IMAGE"
           curl --fail --silent --show-error --retry 10 --retry-delay 1 --retry-all-errors http://localhost:8000/health/live
+          curl --fail --silent --show-error http://localhost:8000/health/ready
           curl --fail --silent --show-error http://localhost:8000/version | grep "$GITHUB_SHA"
 
       # Pull requests only build. The image is published after a merge to main.
