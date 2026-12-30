@@ -22,6 +22,17 @@ uv run fastapi dev app/main.py
 
 Then open http://127.0.0.1:8000/health/live
 
+The product list needs a database. With Docker running, start one, add the tables and sample products, then start the app again (PowerShell):
+
+```
+docker compose up -d --wait
+$env:DATABASE_URL = "postgresql://crease:crease@127.0.0.1:5433/crease_test"
+uv run alembic upgrade head
+uv run fastapi dev app/main.py
+```
+
+Then open http://127.0.0.1:8000/products?limit=5. Prices are in paisa, so `4500000` is Rs 45,000. To see the next page, add `&offset=5`.
+
 Or run it in Docker, from the `shop` folder:
 
 ```

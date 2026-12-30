@@ -2,6 +2,8 @@ import os
 from collections.abc import Iterator
 
 import pytest
+from alembic import command
+from alembic.config import Config
 
 from app.database import get_engine
 
@@ -21,3 +23,11 @@ def test_database(monkeypatch: pytest.MonkeyPatch) -> None:
     if not url:
         pytest.skip("TEST_DATABASE_URL is not set")
     monkeypatch.setenv("DATABASE_URL", url)
+
+
+@pytest.fixture
+def fresh_database(test_database: None) -> None:
+    """Rebuild the test database, so it holds only the sample products."""
+    config = Config("alembic.ini")
+    command.downgrade(config, "base")
+    command.upgrade(config, "head")
