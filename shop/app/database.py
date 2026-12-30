@@ -10,7 +10,8 @@ class DatabaseNotConfigured(Exception):
 
 
 def get_database_url() -> str:
-    url = os.getenv("DATABASE_URL")
+    # Copying or piping the address can add a space or line break at the end.
+    url = os.getenv("DATABASE_URL", "").strip()
     if not url:
         raise DatabaseNotConfigured("Set DATABASE_URL first")
     # Hosts give a plain address. SQLAlchemy also wants the driver name in it.

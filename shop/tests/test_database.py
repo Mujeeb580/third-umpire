@@ -11,8 +11,10 @@ from app.main import app
 client = TestClient(app)
 
 
-def test_url_gets_the_driver_name(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("DATABASE_URL", "postgresql://user:pass@host/db")
+def test_url_is_cleaned_and_gets_the_driver_name(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("DATABASE_URL", " postgresql://user:pass@host/db\r\n")
 
     assert get_database_url() == "postgresql+psycopg://user:pass@host/db"
 
